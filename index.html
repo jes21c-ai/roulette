@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>벌칙 룰렛</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body {
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    background: radial-gradient(circle at 30% 0%, #3A2566 0%, #1A1130 55%, #120B22 100%);
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .card {
+    width: 100%; max-width: 420px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(245,185,66,0.18);
+    border-radius: 28px; padding: 26px 22px 22px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.45);
+  }
+  header { text-align: center; margin-bottom: 18px; }
+  .eyebrow { font-size: 13px; letter-spacing: 0.12em; color: #F5B942; font-weight: 600; }
+  .title { margin: 6px 0 0; font-size: 32px; font-weight: 800; color: #FFF8EC; }
+  .wheelWrap { position: relative; width: 300px; height: 300px; margin: 0 auto 18px; }
+  .pointer {
+    position: absolute; top: -4px; left: 50%; transform: translateX(-50%);
+    width: 0; height: 0; border-left: 13px solid transparent; border-right: 13px solid transparent;
+    border-top: 22px solid #FFF8EC; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.4)); z-index: 5;
+  }
+  .wheel { width: 300px; height: 300px; }
+  .spinBtn {
+    width: 100%; padding: 16px; border: none; border-radius: 16px;
+    background: linear-gradient(135deg, #F5B942, #FF9F68);
+    color: #1A1130; font-size: 18px; font-weight: 800; cursor: pointer; margin-bottom: 18px;
+    font-family: inherit;
+  }
+  .spinBtn:disabled { opacity: 0.6; cursor: default; }
+  .resultBox {
+    text-align: center; background: rgba(245,185,66,0.12);
+    border: 1px solid rgba(245,185,66,0.4); border-radius: 18px; padding: 16px; margin-bottom: 18px;
+  }
+  .resultLabel { font-size: 13px; color: #F5B942; font-weight: 700; letter-spacing: 0.1em; }
+  .resultName { font-size: 26px; font-weight: 800; color: #FFF8EC; margin: 6px 0; }
+  .resultHint { font-size: 12px; color: rgba(255,255,255,0.6); margin-bottom: 12px; }
+  .spinBtnSmall {
+    padding: 10px 22px; background: transparent; border: 1px solid rgba(245,185,66,0.5);
+    border-radius: 12px; color: #F5B942; font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit;
+  }
+  .editor { background: rgba(0,0,0,0.22); border-radius: 16px; padding: 14px; }
+  .editorHead { font-size: 12px; color: rgba(255,255,255,0.55); margin-bottom: 10px; font-weight: 600; }
+  .inputRow { display: flex; gap: 8px; margin-bottom: 12px; }
+  .inputRow input {
+    flex: 1; padding: 10px 12px; background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; color: #FFF8EC; font-size: 14px; outline: none;
+    font-family: inherit;
+  }
+  .addBtn {
+    padding: 10px 16px; background: rgba(245,185,66,0.18); border: 1px solid rgba(245,185,66,0.4);
+    border-radius: 10px; color: #F5B942; font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit;
+  }
+  .addBtn:disabled { opacity: 0.5; cursor: default; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px 6px 12px;
+    background: rgba(255,255,255,0.06); border: 1.5px solid; border-radius: 999px;
+    color: #FFF8EC; font-size: 13px; font-weight: 600;
+  }
+  .chipX {
+    width: 18px; height: 18px; display: flex; align-items: center; justify-content: center;
+    background: rgba(255,255,255,0.12); border: none; border-radius: 50%; color: #FFF8EC;
+    font-size: 14px; line-height: 1; cursor: pointer; padding: 0;
+  }
+  .chipX:disabled { opacity: 0.4; cursor: default; }
+  @media (prefers-reduced-motion: reduce) { .wheel { transition-duration: 0.4s !important; } }
+</style>
+</head>
+<body>
+  <div class="card">
+    <header>
+      <span class="eyebrow">오늘의 운명을 돌려라</span>
+      <h1 class="title">벌칙 룰렛</h1>
+    </header>
+    <div class="wheelWrap">
+      <div class="pointer"></div>
+      <div id="wheel" class="wheel"></div>
+    </div>
+    <div id="action"></div>
+    <div class="editor">
+      <div class="editorHead">벌칙 항목 <span id="count"></span></div>
+      <div class="inputRow">
+        <input id="input" placeholder="벌칙을 입력 (최대 12자)" maxlength="12" />
+        <button id="addBtn" class="addBtn">추가</button>
+      </div>
+      <div id="chips" class="chips"></div>
+    </div>
+  </div>
+
+<script>
+  var PALETTE = ["#FF7A99","#F5B942","#6FE3A1","#5BC0EB","#C77DFF","#FF9F68","#9BE564","#F2C14E","#EF798A","#7BDFF2"];
+  var items = ["커피 쏘기","GPT 사과받기","최애 AI 고백","흑역사 프롬프트","셀카 1장 투척","꽝! 통과"];
+  var rotation = 0, spinning = false, winner = null;
+  var CX = 150, CY = 150, R = 140;
+
+  function pathFor(i, n) {
+    var slice = 360 / n;
+    var s = (i * slice) * Math.PI / 180;
+    var e = ((i + 1) * slice) * Math.PI / 180;
+    var x1 = CX + R * Math.cos(s), y1 = CY + R * Math.sin(s);
+    var x2 = CX + R * Math.cos(e), y2 = CY + R * Math.sin(e);
+    var large = slice > 180 ? 1 : 0;
+    return "M " + CX + " " + CY + " L " + x1.toFixed(2) + " " + y1.toFixed(2) +
+           " A " + R + " " + R + " 0 " + large + " 1 " + x2.toFixed(2) + " " + y2.toFixed(2) + " Z";
+  }
+
+  function esc(t) {
+    return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+
+  function renderWheel() {
+    var n = items.length, slice = 360 / n;
+    var svg = '<svg viewBox="0 0 300 300" width="300" height="300">';
+    for (var i = 0; i < n; i++) {
+      svg += '<path d="' + pathFor(i, n) + '" fill="' + PALETTE[i % PALETTE.length] +
+             '" stroke="rgba(18,11,34,0.35)" stroke-width="1.5"></path>';
+    }
+    for (var j = 0; j < n; j++) {
+      var ci = (j + 0.5) * slice;
+      var flip = ci > 90 && ci < 270;
+      var tx = CX + R * 0.58;
+      svg += '<g transform="rotate(' + ci + ' ' + CX + ' ' + CY + ')">' +
+             '<text x="' + tx + '" y="' + CY + '" text-anchor="middle" dominant-baseline="central"' +
+             (flip ? ' transform="rotate(180 ' + tx + ' ' + CY + ')"' : '') +
+             ' fill="#1A1130" font-size="14" font-weight="800" style="user-select:none">' +
+             esc(items[j]) + '</text></g>';
+    }
+    svg += '<circle cx="' + CX + '" cy="' + CY + '" r="22" fill="#1A1130" stroke="#F5B942" stroke-width="3"></circle></svg>';
+    var wheel = document.getElementById("wheel");
+    wheel.innerHTML = svg;
+    wheel.style.transform = "rotate(" + rotation + "deg)";
+  }
+
+  function renderAction() {
+    var el = document.getElementById("action");
+    if (winner) {
+      el.innerHTML =
+        '<div class="resultBox"><div class="resultLabel">당첨!</div>' +
+        '<div class="resultName">' + esc(winner) + '</div>' +
+        '<div class="resultHint">📸 캡처해서 단톡방에 공유하세요</div>' +
+        '<button id="reBtn" class="spinBtnSmall">다시 돌리기</button></div>';
+      document.getElementById("reBtn").onclick = spin;
+    } else {
+      el.innerHTML = '<button id="spinBtn" class="spinBtn"' + (spinning ? " disabled" : "") + '>' +
+        (spinning ? "두구두구…" : "돌리기") + '</button>';
+      document.getElementById("spinBtn").onclick = spin;
+    }
+  }
+
+  function renderChips() {
+    document.getElementById("count").textContent = "(" + items.length + "/10)";
+    var html = "";
+    for (var i = 0; i < items.length; i++) {
+      var dis = items.length <= 2 ? " disabled" : "";
+      html += '<span class="chip" style="border-color:' + PALETTE[i % PALETTE.length] + '">' +
+              esc(items[i]) + '<button class="chipX" data-i="' + i + '"' + dis + '>×</button></span>';
+    }
+    var chips = document.getElementById("chips");
+    chips.innerHTML = html;
+    var btns = chips.querySelectorAll(".chipX");
+    for (var b = 0; b < btns.length; b++) {
+      btns[b].onclick = function () { removeItem(parseInt(this.getAttribute("data-i"), 10)); };
+    }
+  }
+
+  function spin() {
+    if (spinning || items.length < 2) return;
+    winner = null; spinning = true; renderAction();
+    var n = items.length, slice = 360 / n;
+    var wi = Math.floor(Math.random() * n);
+    var ci = (wi + 0.5) * slice;
+    var targetMod = ((270 - ci) % 360 + 360) % 360;
+    var currentMod = ((rotation % 360) + 360) % 360;
+    var delta = (targetMod - currentMod + 360) % 360;
+    rotation += 5 * 360 + delta;
+    var wheel = document.getElementById("wheel");
+    wheel.style.transition = "transform 4.3s cubic-bezier(0.16, 1, 0.3, 1)";
+    wheel.style.transform = "rotate(" + rotation + "deg)";
+    setTimeout(function () {
+      winner = items[wi]; spinning = false; renderAction();
+    }, 4300);
+  }
+
+  function addItem() {
+    var inp = document.getElementById("input");
+    var v = inp.value.trim();
+    if (!v || items.length >= 10) return;
+    items.push(v.slice(0, 12));
+    inp.value = "";
+    renderWheel(); renderChips();
+  }
+
+  function removeItem(i) {
+    if (spinning || items.length <= 2) return;
+    items.splice(i, 1);
+    renderWheel(); renderChips();
+  }
+
+  document.getElementById("addBtn").onclick = addItem;
+  document.getElementById("input").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") addItem();
+  });
+
+  renderWheel();
+  renderAction();
+  renderChips();
+</script>
+</body>
+</html>
